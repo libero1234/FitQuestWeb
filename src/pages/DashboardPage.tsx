@@ -6,6 +6,7 @@ import {
   Clock,
   Crosshair,
   Flame,
+  Target,
   Trophy,
 } from 'lucide-react'
 import {
@@ -48,10 +49,14 @@ export function DashboardPage() {
     const totalScore = sessions.reduce((acc, s) => acc + s.score, 0)
     const totalHits = sessions.reduce((acc, s) => acc + s.hits, 0)
     const totalMisses = sessions.reduce((acc, s) => acc + s.misses, 0)
-    const avgAccuracy =
+    // Mean of the accuracy recorded on each session: every session counts equally.
+    const avgSessionAccuracy =
       totalSessions > 0
         ? sessions.reduce((acc, s) => acc + s.accuracy, 0) / totalSessions
-        : 0
+        : null
+    // Pooled accuracy across all attempts: hits / (hits + misses). Null when nothing was attempted.
+    const totalAttempts = totalHits + totalMisses
+    const overallHitAccuracy = totalAttempts > 0 ? (totalHits / totalAttempts) * 100 : null
     const bestScore =
       totalSessions > 0 ? Math.max(...sessions.map((s) => s.score)) : 0
     const simulatedCount = sessions.filter((s) => s.isSimulated).length
@@ -63,7 +68,9 @@ export function DashboardPage() {
       totalScore,
       totalHits,
       totalMisses,
-      avgAccuracy,
+      totalAttempts,
+      avgSessionAccuracy,
+      overallHitAccuracy,
       bestScore,
       simulatedCount,
       realCount,
@@ -167,7 +174,7 @@ export function DashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <div className="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium tracking-wide text-slate-400 uppercase">
@@ -210,18 +217,44 @@ export function DashboardPage() {
 
         <div className="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium tracking-wide text-slate-400 uppercase">
-              Average Accuracy
+            <span
+              className="text-xs font-medium tracking-wide text-slate-400 uppercase"
+              title="Mean of the accuracy recorded for each session. Every session counts equally."
+            >
+              Average Session Accuracy
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-              <Crosshair className="h-4 w-4" />
+              <Crosshair className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-3 text-3xl font-bold tracking-tight text-white tabular-nums">
-            {formatAccuracy(summary.avgAccuracy)}
+            {formatAccuracy(summary.avgSessionAccuracy)}
           </div>
           <div className="mt-2 text-xs text-slate-400 tabular-nums">
-            {formatNumber(summary.totalHits)} hits · {formatNumber(summary.totalMisses)} misses
+            Mean of per-session accuracy · {formatNumber(summary.totalSessions)}{' '}
+            {summary.totalSessions === 1 ? 'session' : 'sessions'}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span
+              className="text-xs font-medium tracking-wide text-slate-400 uppercase"
+              title="Total hits ÷ (total hits + total misses) × 100 across all sessions."
+            >
+              Overall Hit Accuracy
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/15 text-teal-400">
+              <Target className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-3 text-3xl font-bold tracking-tight text-white tabular-nums">
+            {formatAccuracy(summary.overallHitAccuracy)}
+          </div>
+          <div className="mt-2 text-xs text-slate-400 tabular-nums">
+            {summary.totalAttempts > 0
+              ? `${formatNumber(summary.totalHits)} hits · ${formatNumber(summary.totalMisses)} misses · hits ÷ (hits + misses)`
+              : 'No hits or misses recorded yet'}
           </div>
         </div>
 
