@@ -38,6 +38,21 @@ import {
 } from '../utils/formatters'
 
 const WORKOUT_TYPES_ORDER = ['PUNCH', 'REACH', 'REACTION'] as const
+const MAX_API_ATTEMPT_COUNT = 2_147_483_647
+
+function isValidAttemptCount(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0 && value <= MAX_API_ATTEMPT_COUNT
+}
+
+function isValidAccuracy(value: number): boolean {
+  return Number.isFinite(value) && value >= 0 && value <= 100
+}
+
+function addValidAttemptCount(total: number, value: number): number {
+  if (!isValidAttemptCount(value)) return total
+  const next = total + value
+  return Number.isSafeInteger(next) ? next : total
+}
 
 export function DashboardPage() {
   const { sessions, statistics, loading, apiOnline, errorMessage, refreshAll, refreshing } =
@@ -47,16 +62,21 @@ export function DashboardPage() {
     const totalSessions = sessions.length
     const totalDurationSeconds = sessions.reduce((acc, s) => acc + s.durationSeconds, 0)
     const totalScore = sessions.reduce((acc, s) => acc + s.score, 0)
-    const totalHits = sessions.reduce((acc, s) => acc + s.hits, 0)
-    const totalMisses = sessions.reduce((acc, s) => acc + s.misses, 0)
-    // Mean of the accuracy recorded on each session: every session counts equally.
+    const totalHits = sessions.reduce((acc, s) => addValidAttemptCount(acc, s.hits), 0)
+    const totalMisses = sessions.reduce((acc, s) => addValidAttemptCount(acc, s.misses), 0)
+    const validAccuracySessions = sessions.filter((s) => isValidAccuracy(s.accuracy))
+    // Mean of the accuracy recorded on each session: every valid session counts equally.
     const avgSessionAccuracy =
-      totalSessions > 0
-        ? sessions.reduce((acc, s) => acc + s.accuracy, 0) / totalSessions
+      validAccuracySessions.length > 0
+        ? validAccuracySessions.reduce((acc, s) => acc + s.accuracy, 0) /
+          validAccuracySessions.length
         : null
-    // Pooled accuracy across all attempts: hits / (hits + misses). Null when nothing was attempted.
+    // Pooled accuracy across valid attempts: hits / (hits + misses). Null when no attempts exist.
     const totalAttempts = totalHits + totalMisses
-    const overallHitAccuracy = totalAttempts > 0 ? (totalHits / totalAttempts) * 100 : null
+    const overallHitAccuracy =
+      Number.isSafeInteger(totalAttempts) && totalAttempts > 0
+        ? (totalHits / totalAttempts) * 100
+        : null
     const bestScore =
       totalSessions > 0 ? Math.max(...sessions.map((s) => s.score)) : 0
     const simulatedCount = sessions.filter((s) => s.isSimulated).length
