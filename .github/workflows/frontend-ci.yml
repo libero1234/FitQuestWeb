@@ -1,0 +1,77 @@
+name: Frontend CI/CD
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-typecheck-build:
+    name: Lint, Typecheck & Build Vite App
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: TypeScript check
+        run: npx tsc -b
+
+      - name: Production build (Vite)
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'http://localhost:5050' }}
+          VITE_DEMO_DISPLAY_NAME: ${{ vars.VITE_DEMO_DISPLAY_NAME || 'FitQuest Demo' }}
+          VITE_DEMO_EMAIL: ${{ vars.VITE_DEMO_EMAIL || 'demo@fitquest.invalid' }}
+        run: npm run build
+
+      - name: Verify SPA fallback config exists
+        run: test -f vercel.json && test -f netlify.toml && test -f dist/_redirects
+
+  deploy-hook:
+    name: Trigger Cloud Deploy Hook (Optional CD)
+    needs: lint-typecheck-build
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Vercel/Netlify deploy hook if configured
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
+        run: |
+          triggered=false
+          if [ -n "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "Triggering Vercel deploy hook..."
+            curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL"
+            triggered=true
+          fi
+          if [ -n "$NETLIFY_BUILD_HOOK_URL" ]; then
+            echo "Triggering Netlify build hook..."
+            curl -fsS -X POST "$NETLIFY_BUILD_HOOK_URL"
+            triggered=true
+          fi
+          if [ "$triggered" = "false" ]; then
+            echo "No deploy hook secret configured; skipping deploy hook."
+            echo "Configure VERCEL_DEPLOY_HOOK_URL or NETLIFY_BUILD_HOOK_URL (or rely on Git auto-deploy) to enable CD."
+          fi

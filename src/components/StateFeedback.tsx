@@ -52,10 +52,16 @@ export function OfflineApiCard({
                 Target: {API_BASE_URL}
               </span>
               <span className="text-slate-400">
-                Start API locally with{' '}
-                <code className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-slate-200">
-                  dotnet run --launch-profile http
-                </code>
+                {/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(API_BASE_URL) ? (
+                  <>
+                    Start API locally with{' '}
+                    <code className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-slate-200">
+                      dotnet run --launch-profile http
+                    </code>
+                  </>
+                ) : (
+                  'Verify the hosted API is running and allows CORS from this origin (free tiers may sleep when idle).'
+                )}
               </span>
             </div>
           </div>

@@ -243,7 +243,11 @@ export function SystemStatusPage() {
               <p className="text-slate-400">
                 Ensure the ASP.NET Core backend is running at{' '}
                 <code className="font-mono text-slate-200">{API_BASE_URL}</code> and CORS allows
-                origin <code className="font-mono text-slate-200">http://localhost:5173</code>.
+                origin{' '}
+                <code className="font-mono text-slate-200">
+                  {typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173'}
+                </code>
+                .
               </p>
             </div>
           </div>
